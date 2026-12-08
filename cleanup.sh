@@ -72,6 +72,10 @@ echo "📂 8. Deleting Old Archives / Device Support"
 echo "Opening folder in Finder... (Delete what you don't need manually)"
 open ~/Library/Developer/Xcode/iOS\ DeviceSupport/
 
+echo "📂 8. Deleting Android System Images"
+echo "Opening folder in Finder... (Delete what you don't need manually)"
+open ~/Library/Android/sdk/system-images
+
 echo "---------------------------------------------------"
 echo "✅ Cleanup script finished!"
 echo "📊 Storage AFTER cleanup:"
