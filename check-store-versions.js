@@ -95,21 +95,52 @@ function formatDate(value) {
 }
 
 async function report(label, id, fn) {
+  const lines = [`${label} (${id})`];
   try {
     const r = await fn(id);
-    console.log(`${label} (${id})`);
-    console.log(`  version : ${r.version}`);
-    if (r.released) console.log(`  released: ${formatDate(r.released)}`);
+    lines.push(`  version : ${r.version}`);
+    if (r.released) lines.push(`  released: ${formatDate(r.released)}`);
   } catch (e) {
-    console.log(`${label} (${id})`);
-    console.log(`  error   : ${e.message}`);
+    lines.push(`  error   : ${e.message}`);
     process.exitCode = 1;
   }
+  return lines.join('\n');
+}
+
+function startSpinner(text) {
+  if (!process.stderr.isTTY) return () => {};
+  const frames = ['⠋', '⠙', '⠹', '⠸', '⠼', '⠴', '⠦', '⠧', '⠇', '⠏'];
+  let i = 0;
+  process.stderr.write('\x1b[?25l'); // hide cursor
+  const timer = setInterval(() => {
+    process.stderr.write(`\r${frames[(i = (i + 1) % frames.length)]} ${text}`);
+  }, 80);
+  const stop = () => {
+    clearInterval(timer);
+    process.stderr.write('\r\x1b[2K\x1b[?25h'); // clear line, show cursor
+    process.off('SIGINT', onInt);
+  };
+  const onInt = () => {
+    stop();
+    process.exit(130);
+  };
+  process.on('SIGINT', onInt);
+  return stop;
 }
 
 (async () => {
-  console.log("---------");
-  if (IOS_BUNDLE_ID) await report('App Store', IOS_BUNDLE_ID, appStore);
-  console.log("---------");
-  if (ANDROID_PACKAGE) await report('Play Store', ANDROID_PACKAGE, playStore);
+  const jobs = [];
+  if (IOS_BUNDLE_ID) jobs.push(report('App Store', IOS_BUNDLE_ID, appStore));
+  if (ANDROID_PACKAGE) jobs.push(report('Play Store', ANDROID_PACKAGE, playStore));
+
+  const stop = startSpinner('Fetching store versions...');
+  let results;
+  try {
+    results = await Promise.all(jobs);
+  } finally {
+    stop();
+  }
+
+  const sep = '---------';
+  console.log([sep, ...results.flatMap((r) => [r, sep])].join('\n'));
 })();
