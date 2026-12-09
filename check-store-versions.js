@@ -28,9 +28,13 @@ if (!IOS_BUNDLE_ID && !ANDROID_PACKAGE) {
   process.exit(1);
 }
 
+// The stores sit behind CDNs that can serve stale responses for hours after a release.
+// A unique query param plus no-cache headers forces a fresh response.
+const NO_CACHE = { 'Cache-Control': 'no-cache', Pragma: 'no-cache' };
+
 async function appStore(bundleId) {
-  const url = `https://itunes.apple.com/lookup?bundleId=${encodeURIComponent(bundleId)}&country=${COUNTRY}`;
-  const res = await fetch(url);
+  const url = `https://itunes.apple.com/lookup?bundleId=${encodeURIComponent(bundleId)}&country=${COUNTRY}&_=${Date.now()}`;
+  const res = await fetch(url, { headers: NO_CACHE });
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
   const json = await res.json();
   const app = json.results && json.results[0];
@@ -47,8 +51,8 @@ function dig(obj, path) {
 }
 
 async function playStore(pkg) {
-  const url = `https://play.google.com/store/apps/details?id=${encodeURIComponent(pkg)}&hl=en&gl=${COUNTRY}`;
-  const res = await fetch(url, { headers: { 'Accept-Language': 'en-US' } });
+  const url = `https://play.google.com/store/apps/details?id=${encodeURIComponent(pkg)}&hl=en&gl=${COUNTRY}&_=${Date.now()}`;
+  const res = await fetch(url, { headers: { ...NO_CACHE, 'Accept-Language': 'en-US' } });
   if (res.status === 404) throw new Error(`no Play Store listing found for ${pkg}`);
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
   const html = await res.text();
